@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>University Admin</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="login" class="center hidden"><form id="loginForm" class="card"><h2 id="instName">University Admin</h2>
+<label>Username<input name="username" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="primary">Sign in</button><p id="loginErr" class="err"></p></form></div>
+<div id="shell" class="hidden"><header><button id="burger">&#9776;</button><b id="title">Dashboard</b><span id="who"></span><button id="logout" class="link">Sign out</button></header>
+<nav id="menu"></nav><main id="view"></main></div>
+<div id="toast"></div><dialog id="dlg"></dialog>
+<script src="app.js"></script></body></html>
