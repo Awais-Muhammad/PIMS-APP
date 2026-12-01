@@ -34,7 +34,7 @@ android.enable_androidx = True
 android.gradle_dependencies = com.journeyapps:zxing-android-embedded:4.3.0,androidx.core:core:1.12.0,com.google.firebase:firebase-messaging:23.4.1
 # FileProvider + (optional) Firebase resources
 android.add_resources = android_extra/res
-android.extra_manifest_application_arguments = android_extra/provider.xml
+# The FileProvider <provider> element is added to p4a's manifest template by build/prepare_p4a.sh
 
 p4a.branch = v2024.01.21
 
