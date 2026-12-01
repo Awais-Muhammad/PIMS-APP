@@ -117,7 +117,14 @@ jobs:
         working-directory: mobile_app
         run: |
           set -o pipefail
-          buildozer android debug 2>&1 | tee "$RUNNER_TEMP/build.log"
+          # Downloads (freetype, SDL, ...) sometimes fail with 502/504 from third-party servers.
+          # Finished work is kept, so a retry only repeats what failed.
+          for i in 1 2 3; do
+            echo "=== buildozer attempt $i ===" | tee -a "$RUNNER_TEMP/build.log"
+            if buildozer android debug 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then exit 0; fi
+            echo "attempt $i failed, retrying in 45 s"; sleep 45
+          done
+          exit 1
 
       - name: Build release APK
         if: steps.v.outputs.type == 'release'
@@ -133,8 +140,14 @@ jobs:
           fi
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$P4A_RELEASE_KEYSTORE"
           set -o pipefail
-          buildozer android release 2>&1 | tee "$RUNNER_TEMP/build.log"
+          OK=0
+          for i in 1 2 3; do
+            echo "=== buildozer attempt $i ===" | tee -a "$RUNNER_TEMP/build.log"
+            if buildozer android release 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then OK=1; break; fi
+            echo "attempt $i failed, retrying in 45 s"; sleep 45
+          done
           rm -f "$P4A_RELEASE_KEYSTORE"
+          [ "$OK" = 1 ] || exit 1
 
       - name: Show error summary (only on failure)
         if: failure()
