@@ -31,7 +31,9 @@ android.debug_artifact = apk
 
 # AndroidX is required by ZXing (QR scanner) and FileProvider (opening downloaded PDFs)
 android.enable_androidx = True
-android.gradle_dependencies = com.journeyapps:zxing-android-embedded:4.3.0,androidx.core:core:1.12.0,com.google.firebase:firebase-messaging:23.4.1
+# kotlin-stdlib-jdk7/jdk8 are pinned to 1.8.22 on purpose: since Kotlin 1.8 they are empty stubs of kotlin-stdlib,
+# and mixing 1.8.x stdlib with 1.7.x jdk7/jdk8 causes "Duplicate class kotlin.*" in checkDebugDuplicateClasses.
+android.gradle_dependencies = com.journeyapps:zxing-android-embedded:4.3.0,androidx.core:core:1.12.0,com.google.firebase:firebase-messaging:23.4.1,org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22,org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22
 # FileProvider + (optional) Firebase resources
 android.add_resources = android_extra/res
 # The FileProvider <provider> element is added to p4a's manifest template by build/prepare_p4a.sh
