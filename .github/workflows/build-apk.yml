@@ -106,6 +106,12 @@ jobs:
           path: ~/.buildozer
           key: buildozer-${{ hashFiles('mobile_app/buildozer.spec') }}
 
+      - name: Prepare python-for-android (adds FileProvider to the manifest)
+        run: |
+          bash build/prepare_p4a.sh "$HOME/p4a-patched"
+          sed -i "s#^p4a.branch = .*#p4a.source_dir = $HOME/p4a-patched#" mobile_app/buildozer.spec
+          grep -n "p4a\." mobile_app/buildozer.spec
+
       - name: Build debug APK
         if: steps.v.outputs.type == 'debug'
         working-directory: mobile_app
