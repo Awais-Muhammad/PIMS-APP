@@ -109,7 +109,9 @@ jobs:
       - name: Build debug APK
         if: steps.v.outputs.type == 'debug'
         working-directory: mobile_app
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer android debug 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Build release APK
         if: steps.v.outputs.type == 'release'
@@ -124,8 +126,28 @@ jobs:
             echo "::error::Secret KEYSTORE_BASE64 is missing. See docs/APK_BUILD.md (create keystore once, add 4 secrets)."; exit 1
           fi
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$P4A_RELEASE_KEYSTORE"
-          buildozer -v android release
+          set -o pipefail
+          buildozer android release 2>&1 | tee "$RUNNER_TEMP/build.log"
           rm -f "$P4A_RELEASE_KEYSTORE"
+
+      - name: Show error summary (only on failure)
+        if: failure()
+        run: |
+          F="$RUNNER_TEMP/build.log"
+          if [ -f "$F" ]; then
+            echo "=============== ERROR LINES ==============="
+            grep -n -i -E "error:|fatal|failed|exception|traceback|no such file|not found|cannot|FAILURE" "$F" | grep -v -i -E "deprecat|warning" | tail -n 60
+            echo "=============== LAST 80 LINES ==============="
+            tail -n 80 "$F"
+          fi
+
+      - name: Upload full build log (only on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
 
       - name: Locate, verify and checksum APK
         id: apk
