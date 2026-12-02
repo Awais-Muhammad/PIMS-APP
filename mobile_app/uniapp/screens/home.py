@@ -2,7 +2,7 @@ from kivy.metrics import dp
 from kivymd.uix.boxlayout import MDBoxLayout
 from kivymd.uix.card import MDCard
 from kivymd.uix.gridlayout import MDGridLayout
-from kivymd.uix.label import MDIcon
+from kivymd.uix.label import MDIcon, MDLabel
 from kivymd.uix.screen import MDScreen
 
 from .. import ui, updater
@@ -60,26 +60,38 @@ class HomePage(MDScreen):
         self.body.clear_widgets()
         sv, col = scroll_column()
         u = app().user
-        col.add_widget(label("Welcome, %s" % u["full_name"], "H6", bold=True))
-        col.add_widget(label(u["role"].replace("_", " ").title(), "Caption", secondary=True))
+        col.add_widget(self.banner(u))
+        col.add_widget(ui.spacer(4))
         if app().offline:
             col.add_widget(label("Offline mode - showing saved data. Some features need internet.", "Caption", secondary=True))
         if self.update_info:
             lat = self.update_info["latest"]
             col.add_widget(row_card("Update available: v%s" % lat["version_name"], [lat.get("release_notes") or "", "Required" if self.update_info.get("mandatory") else "Tap to download"],
                                     on_tap=lambda: app().download_update(self.update_info), icon="update"))
-        grid = MDGridLayout(cols=2, adaptive_height=True, spacing=dp(10))
-        for item in app().menu:
-            grid.add_widget(self.tile(item))
+        grid = MDGridLayout(cols=2, adaptive_height=True, spacing=dp(14))
+        for i, item in enumerate(app().menu):
+            grid.add_widget(self.tile(item, i))
         col.add_widget(grid)
         if not app().menu:
             col.add_widget(label("No modules are enabled for your account yet. Contact the administrator.", secondary=True))
         self.body.add_widget(sv)
 
-    def tile(self, item):
-        card = MDCard(orientation="vertical", size_hint_y=None, height=dp(104), padding=dp(10), radius=[dp(12)], elevation=1, ripple_behavior=True,
-                      md_bg_color=app().theme_cls.bg_light)
-        card.add_widget(MDIcon(icon=ui.icon_name(item.get("icon", "")), halign="center", font_size=dp(34), theme_text_color="Custom", text_color=app().theme_cls.primary_color))
+    def banner(self, u):
+        box = ui.Gradient((0.31, 0.27, 0.90, 1), (0.60, 0.36, 0.96, 1), radius=24, horizontal=True, orientation="vertical",
+                          size_hint_y=None, height=dp(112), padding=dp(20), spacing=dp(4))
+        white = (1, 1, 1, 1)
+        box.add_widget(MDLabel(text="Welcome back,", font_style="Caption", theme_text_color="Custom", text_color=(1, 1, 1, .8), adaptive_height=True))
+        box.add_widget(MDLabel(text="[b]%s[/b]" % ui.esc(u["full_name"]), markup=True, font_style="H5", theme_text_color="Custom", text_color=white, adaptive_height=True))
+        box.add_widget(MDLabel(text=u["role"].replace("_", " ").title(), font_style="Subtitle2", theme_text_color="Custom", text_color=(1, 1, 1, .9), adaptive_height=True))
+        return box
+
+    def tile(self, item, idx=0):
+        color = ui.PALETTE[idx % len(ui.PALETTE)]
+        card = MDCard(orientation="vertical", size_hint_y=None, height=dp(124), padding=dp(12), spacing=dp(8), radius=[dp(22)], elevation=4,
+                      ripple_behavior=True, md_bg_color=app().theme_cls.bg_light)
+        badge = ui.icon_badge(item.get("icon", ""), color, 52)
+        badge.pos_hint = {"center_x": .5}
+        card.add_widget(badge)
         card.add_widget(label(item["title"], "Caption", bold=True, halign="center"))
         card.bind(on_release=lambda *_: app().open(item["screen"], title=item["title"]))
         return card
