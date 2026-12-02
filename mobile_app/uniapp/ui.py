@@ -2,7 +2,10 @@
 import threading
 
 from kivy.clock import Clock
+from kivy.graphics import Color, RoundedRectangle
+from kivy.graphics.texture import Texture
 from kivy.metrics import dp
+from kivy.uix.anchorlayout import AnchorLayout
 from kivymd.app import MDApp
 from kivymd.toast import toast
 from kivymd.uix.boxlayout import MDBoxLayout
@@ -94,11 +97,67 @@ def scroll_column(padding=12):
     return sv, col
 
 
+# Accent colours used for icon badges / tiles (RGBA, 0-1).
+PALETTE = [
+    (0.31, 0.27, 0.90, 1), (0.05, 0.62, 0.60, 1), (0.96, 0.55, 0.10, 1), (0.88, 0.24, 0.45, 1),
+    (0.55, 0.36, 0.96, 1), (0.13, 0.52, 0.93, 1), (0.18, 0.67, 0.36, 1), (0.85, 0.30, 0.25, 1),
+]
+
+
+class Gradient(MDBoxLayout):
+    """Box with a two-colour gradient background and rounded corners (plain Kivy graphics; flat colour if the texture fails)."""
+
+    def __init__(self, c1, c2, radius=18, horizontal=False, **kw):
+        super().__init__(**kw)
+        tex = None
+        try:
+            a = [int(x * 255) for x in c1]
+            b = [int(x * 255) for x in c2]
+            if horizontal:
+                tex = Texture.create(size=(2, 1), colorfmt="rgba")
+                buf = bytes(a + b)
+            else:
+                tex = Texture.create(size=(1, 2), colorfmt="rgba")
+                buf = bytes(b + a)  # first row is the bottom
+            tex.blit_buffer(buf, colorfmt="rgba", bufferfmt="ubyte")
+            tex.mag_filter = "linear"
+            tex.min_filter = "linear"
+        except Exception:  # pragma: no cover - rendering fallback
+            tex = None
+        with self.canvas.before:
+            Color(1, 1, 1, 1) if tex is not None else Color(*c1)
+            self._bg = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(radius)], texture=tex)
+        self.bind(pos=self._sync, size=self._sync)
+
+    def _sync(self, *_):
+        self._bg.pos = self.pos
+        self._bg.size = self.size
+
+
+def centered_icon(icon, size, color):
+    """Icon of a fixed size, centred in its parent (independent of MDIcon's default size_hint)."""
+    box = AnchorLayout(anchor_x="center", anchor_y="center")
+    box.add_widget(MDIcon(icon=icon_name(icon), size_hint=(None, None), size=(dp(size), dp(size)), halign="center", valign="middle",
+                          font_size=dp(size), theme_text_color="Custom", text_color=color))
+    return box
+
+
+def icon_badge(icon, color=None, size=44):
+    """Round tinted badge with a coloured icon (used in lists and home tiles)."""
+    color = color or app().theme_cls.primary_color
+    badge = MDCard(size_hint=(None, None), size=(dp(size), dp(size)), radius=[dp(size / 2.0)], elevation=0,
+                   md_bg_color=(color[0], color[1], color[2], 0.15))
+    badge.add_widget(centered_icon(icon, size * 0.5, color))
+    return badge
+
+
 def row_card(title, lines=(), on_tap=None, icon=None, tag=None):
-    card = MDCard(orientation="horizontal", adaptive_height=True, padding=dp(12), spacing=dp(12), radius=[dp(10)], elevation=1,
+    card = MDCard(orientation="horizontal", adaptive_height=True, padding=dp(14), spacing=dp(14), radius=[dp(18)], elevation=3,
                   ripple_behavior=bool(on_tap), md_bg_color=app().theme_cls.bg_light)
     if icon:
-        card.add_widget(MDIcon(icon=icon_name(icon), size_hint=(None, None), size=(dp(32), dp(32)), pos_hint={"center_y": .5}))
+        badge = icon_badge(icon)
+        badge.pos_hint = {"center_y": .5}
+        card.add_widget(badge)
     body = column()
     body.add_widget(label(title, "Subtitle1", bold=True))
     for ln in lines:
