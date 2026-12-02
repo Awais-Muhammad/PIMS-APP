@@ -1,5 +1,6 @@
 """Headless smoke test of ALL screen code paths against stub Kivy/KivyMD modules and a fake API.
 It catches NameError/TypeError/KeyError/typos in our logic. It does NOT validate real widget rendering - that needs a device."""
+import contextlib
 import os
 import sys
 import types
@@ -12,6 +13,7 @@ class W:
     def __init__(self, *a, **kw):
         self.children = []
         self.parent = None
+        self.canvas = types.SimpleNamespace(before=contextlib.nullcontext())
         self.__dict__.update(kw)
         self.text = kw.get("text", "")
 
@@ -57,7 +59,7 @@ FAKE = {}
 
 
 def install_stubs():
-    for m in ["kivy", "kivy.clock", "kivy.core", "kivy.core.window", "kivy.core.image", "kivy.metrics", "kivy.uix", "kivy.uix.image", "kivy.app",
+    for m in ["kivy", "kivy.clock", "kivy.core", "kivy.core.window", "kivy.core.image", "kivy.metrics", "kivy.graphics", "kivy.graphics.texture", "kivy.uix", "kivy.uix.image", "kivy.uix.anchorlayout", "kivy.app",
               "kivymd", "kivymd.app", "kivymd.toast", "kivymd.icon_definitions", "plyer"] + ["kivymd.uix." + x for x in
               ["boxlayout", "button", "card", "dialog", "label", "scrollview", "selectioncontrol", "textfield", "gridlayout", "screen", "screenmanager", "spinner", "toolbar"]]:
         sys.modules[m] = StubModule(m)
@@ -286,6 +288,36 @@ class Smoke(unittest.TestCase):
         h = home.HomePage()
         h.on_enter()
         h.set_update({"latest": {"version_name": "2", "release_notes": "n"}, "mandatory": False})
+
+    def test_login_page_and_banner(self):
+        from uniapp.screens import auth
+        FAKE["app"] = FakeApp("teacher")
+        lp = auth.LoginPage()
+        self.assertTrue(lp.alive)
+        h = home.HomePage()
+        self.assertIsNotNone(h.banner({"full_name": "A [x] B", "role": "super_admin"}))
+
+    def test_station_form_location_and_pickers(self):
+        from uniapp.screens.base import FormPage
+        FAKE["app"] = FakeApp("super_admin")
+        fields = [{"name": "name", "label": "Name", "t": "string", "req": True}, {"name": "lat", "label": "Latitude", "t": "decimal", "req": True},
+                  {"name": "lng", "label": "Longitude", "t": "decimal", "req": True}, {"name": "allowed_from", "label": "From", "t": "time"},
+                  {"name": "valid_on", "label": "Date", "t": "date"}]
+        pg = FormPage("Station", fields, values={"allowed_from": "08:30:00"})
+        self.assertIsNotNone(pg.geo_fields)
+        os.environ["UNI_FAKE_GPS"] = "32.7743219,74.2150876"
+        try:
+            pg._use_location()
+        finally:
+            del os.environ["UNI_FAKE_GPS"]
+        lat, lng = pg.geo_fields
+        self.assertEqual(lat.tf.text, "32.7743219")
+        self.assertEqual(lng.tf.text, "74.2150876")
+        for f in pg.fields:
+            if f.t in ("time", "date"):
+                f._open_picker()  # must not raise even when the picker class is unavailable
+        pg2 = FormPage("Plain", [{"name": "a", "label": "A", "t": "string"}])
+        self.assertIsNone(pg2.geo_fields)
 
     def test_session_page_and_marks_flow(self):
         FAKE["app"] = FakeApp("teacher")
