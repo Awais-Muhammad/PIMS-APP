@@ -1,4 +1,5 @@
 """Small UI toolkit on top of KivyMD 1.2.0: background tasks, list rows, form fields, dialogs."""
+import datetime
 import threading
 
 from kivy.clock import Clock
@@ -9,7 +10,7 @@ from kivy.uix.anchorlayout import AnchorLayout
 from kivymd.app import MDApp
 from kivymd.toast import toast
 from kivymd.uix.boxlayout import MDBoxLayout
-from kivymd.uix.button import MDFlatButton, MDFillRoundFlatButton, MDRaisedButton
+from kivymd.uix.button import MDFlatButton, MDFillRoundFlatButton, MDIconButton, MDRaisedButton
 from kivymd.uix.card import MDCard
 from kivymd.uix.dialog import MDDialog
 from kivymd.uix.label import MDIcon, MDLabel
@@ -260,7 +261,48 @@ class Field:
                          mode="rectangle", multiline=(t == "text"), password=bool(self.spec.get("password")),
                          input_filter="float" if t == "decimal" else ("int" if t == "int" else None), size_hint_y=None)
         self.tf = tf
+        if t in ("time", "date"):
+            row = MDBoxLayout(adaptive_height=True, spacing=dp(6))
+            row.add_widget(tf)
+            pick = MDIconButton(icon=icon_name("clock-outline" if t == "time" else "calendar"), pos_hint={"center_y": .5})
+            pick.bind(on_release=lambda *_: self._open_picker())
+            row.add_widget(pick)
+            return row
         return tf
+
+    def set_text(self, text):
+        self.tf.text = str(text)
+
+    def _open_picker(self):
+        """Time / date picker (falls back to typing if the picker cannot be opened)."""
+        try:
+            try:
+                from kivymd.uix.pickers import MDDatePicker, MDTimePicker
+            except ImportError:  # older KivyMD layout
+                from kivymd.uix.picker import MDDatePicker, MDTimePicker
+            kind = datetime.time if self.t == "time" else datetime.date
+            picker = MDTimePicker() if self.t == "time" else MDDatePicker()
+            cur = self.tf.text.strip()
+            try:
+                if self.t == "time":
+                    h, m = cur[:5].split(":")
+                    picker.set_time(datetime.time(int(h), int(m)))
+                else:
+                    picker.year, picker.month, picker.day = [int(x) for x in cur[:10].split("-")]
+            except Exception:
+                pass
+
+            def saved(*args):
+                v = next((a for a in args if isinstance(a, kind) and not isinstance(a, datetime.datetime)), None) or getattr(picker, "time", None)
+                if isinstance(v, kind):
+                    self.tf.text = v.strftime("%H:%M" if self.t == "time" else "%Y-%m-%d")
+            try:
+                picker.bind(on_save=saved)
+            except Exception:
+                picker.bind(time=saved)
+            picker.open()
+        except Exception:
+            say("Picker not available - type the value (" + ("HH:MM" if self.t == "time" else "YYYY-MM-DD") + ")")
 
     def _choice_text(self, value):
         if value in (None, ""):
