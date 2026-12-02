@@ -7,7 +7,7 @@ from kivymd.uix.spinner import MDSpinner
 from kivymd.uix.textfield import MDTextField
 from kivymd.uix.toolbar import MDTopAppBar
 
-from .. import ui
+from .. import geo, scanner, ui
 from ..ui import app, column, label, row_card, run_bg, say, scroll_column
 
 _ids = itertools.count(1)
@@ -140,13 +140,34 @@ class FormPage(Page):
         sv, col = scroll_column()
         if extra is not None:
             col.add_widget(extra)
+        by_name = {f.name: f for f in self.fields}
+        self.geo_fields = (by_name["lat"], by_name["lng"]) if "lat" in by_name and "lng" in by_name else None
         for f in self.fields:
             col.add_widget(f.widget)
+            if self.geo_fields and f is self.geo_fields[1]:
+                self.geo_status = label("", "Caption", secondary=True)
+                col.add_widget(ui.button("Use my current location", self._use_location, primary=False))
+                col.add_widget(self.geo_status)
         self.err = label("", "Body2")
         self.err.theme_text_color = "Error"
         col.add_widget(self.err)
         col.add_widget(ui.button(submit_text, self._save))
         self.body.add_widget(sv)
+
+    def _use_location(self):
+        """Fill latitude/longitude from the phone's GPS (ask for the location permission first)."""
+        self.geo_status.text = "Getting your location…"
+
+        def go(granted=True):
+            run_bg(lambda: geo.get_fix(timeout=20, want_accuracy=15), self._got_fix, lambda e: setattr(self.geo_status, "text", str(e) if isinstance(e, RuntimeError) else ui.error_text(e)), owner=self)
+        scanner.request_permissions(["location"], go)
+
+    def _got_fix(self, fix):
+        lat, lng = self.geo_fields
+        lat.set_text("%.7f" % fix["lat"])
+        lng.set_text("%.7f" % fix["lng"])
+        acc = int(round(fix["accuracy"]))
+        self.geo_status.text = "Location filled (accuracy about %d m)%s" % (acc, " - low accuracy, stand outdoors and try again" if acc > 50 else "")
 
     @staticmethod
     def _lookup(ref):
