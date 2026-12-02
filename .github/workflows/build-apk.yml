@@ -112,6 +112,9 @@ jobs:
           sed -i "s#^p4a.branch = .*#p4a.source_dir = $HOME/p4a-patched#" mobile_app/buildozer.spec
           grep -n "p4a\." mobile_app/buildozer.spec
 
+      - name: Pre-download flaky source tarballs (freetype mirrors)
+        run: bash build/prefetch_sources.sh mobile_app
+
       - name: Build debug APK
         if: steps.v.outputs.type == 'debug'
         working-directory: mobile_app
